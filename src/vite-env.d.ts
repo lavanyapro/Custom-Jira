@@ -1,12 +1,12 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Optional display name shown under the dashboard title. */
+  /** Supabase project URL, e.g. https://abcd1234.supabase.co. Leave unset for demo mode. */
+  readonly VITE_SUPABASE_URL?: string;
+  /** Supabase anon (public) key. Safe in the browser; access is enforced by row-level security. */
+  readonly VITE_SUPABASE_ANON_KEY?: string;
+  /** Optional display name shown in the sidebar. */
   readonly VITE_ORG_NAME?: string;
-  /** Dev "Live" mode only: comma-separated project keys (defaults to config). */
-  readonly VITE_JIRA_PROJECT_KEYS?: string;
-  /** Dev "Live" mode only: https://your-company.atlassian.net, for issue links. */
-  readonly VITE_JIRA_BROWSE_URL?: string;
 }
 
 interface ImportMeta {

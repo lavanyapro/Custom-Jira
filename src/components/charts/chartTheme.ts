@@ -1,7 +1,7 @@
-import type { StatusCategory } from '../../types.ts';
+import type { Status } from '../../types.ts';
 
 /** Status colours: calm blues/teals for flow, rose reserved for "blocked". */
-export const STATUS_COLORS: Record<StatusCategory, string> = {
+export const STATUS_COLORS: Record<Status, string> = {
   todo: '#cbd5e1', // slate-300
   inprogress: '#0ea5e9', // sky-500
   review: '#6366f1', // indigo-500

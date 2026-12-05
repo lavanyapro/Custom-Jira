@@ -1,8 +1,8 @@
 name: Deploy to GitHub Pages
 
-# Builds the Vite app and publishes it to GitHub Pages.
-# Runs on every push to main, and is dispatched by sync-jira.yml after each
-# data commit (commits pushed with GITHUB_TOKEN don't fire `push` workflows).
+# Builds the app and publishes it to GitHub Pages on every push to main.
+# Supabase connection values come from repository variables (or secrets):
+#   SUPABASE_URL, SUPABASE_ANON_KEY  — leave unset to publish the demo mode.
 
 on:
   push:
@@ -14,7 +14,6 @@ permissions:
   pages: write
   id-token: write
 
-# One deployment at a time; a newer run (newer data) replaces a queued one.
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -36,7 +35,9 @@ jobs:
 
       - name: Build
         env:
-          VITE_ORG_NAME: ${{ vars.DASHBOARD_ORG_NAME }}
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          VITE_ORG_NAME: ${{ vars.ORG_NAME }}
         run: npm run build
 
       - uses: actions/configure-pages@v5

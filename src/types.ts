@@ -1,100 +1,158 @@
-/**
- * Dashboard snapshot schema.
- *
- * This is the single contract between the data producers
- * (scripts/fetch-jira.mjs, src/data/mockJiraData.ts, the dev-proxy live loader)
- * and the UI. Keep scripts/lib/transform.mjs in step with it.
- */
+/** Domain model for the tracker. Mirrors supabase/schema.sql (camelCase here, snake_case in SQL). */
 
-export type StatusCategory = 'todo' | 'inprogress' | 'review' | 'blocked' | 'done';
-
-export type IssueType = 'Story' | 'Bug' | 'Task' | 'Epic' | 'Sub-task' | 'Other';
-
+export type IssueType = 'Epic' | 'Story' | 'Task' | 'Bug' | 'Sub-task';
+export type Status = 'todo' | 'inprogress' | 'review' | 'blocked' | 'done';
 export type Priority = 'Highest' | 'High' | 'Medium' | 'Low' | 'Lowest';
+export type Resolution = 'Done' | "Won't Do" | 'Duplicate' | 'Cannot Reproduce';
+export type SprintState = 'future' | 'active' | 'closed';
+export type ReleaseKind = 'release' | 'regulatory' | 'milestone';
 
 export interface Team {
   id: string;
   name: string;
-  projectKeys: string[];
+  color: string;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  teamId: string | null;
+  title: string | null;
 }
 
 export interface Project {
+  id: string;
   key: string;
   name: string;
-  teamId: string;
+  teamId: string | null;
+  leadId: string | null;
+  description: string;
+  components: string[];
+  nextNumber: number;
 }
 
 export interface Sprint {
   id: string;
+  projectId: string;
   name: string;
-  state: 'active' | 'closed' | 'future';
+  goal: string;
+  state: SprintState;
   startDate: string | null;
   endDate: string | null;
-  teamId: string | null;
+  completedAt: string | null;
 }
-
-export interface Issue {
-  key: string;
-  summary: string;
-  type: IssueType;
-  status: string;
-  statusCategory: StatusCategory;
-  priority: Priority;
-  assignee: string | null;
-  teamId: string;
-  projectKey: string;
-  storyPoints: number | null;
-  sprintIds: string[];
-  flagged: boolean;
-  created: string;
-  updated: string;
-  /** When the issue last changed status (falls back to `created`). */
-  statusChangedAt: string;
-  /** First time the issue entered an in-progress / review status. */
-  inProgressAt: string | null;
-  resolvedAt: string | null;
-  labels: string[];
-}
-
-export type ReleaseKind = 'release' | 'regulatory' | 'milestone';
 
 export interface Release {
   id: string;
+  projectId: string;
   name: string;
-  projectKey: string;
-  teamId: string;
   kind: ReleaseKind;
+  description: string;
   startDate: string | null;
   releaseDate: string | null;
   released: boolean;
-  totalIssues: number;
-  doneIssues: number;
-  description?: string;
 }
 
-export interface DashboardSnapshot {
-  schemaVersion: 1;
-  source: 'jira' | 'mock';
-  generatedAt: string;
-  /** Base URL used to build "open in Jira" links, e.g. https://acme.atlassian.net */
-  jiraBaseUrl: string;
-  staleDays: number;
+export interface Issue {
+  id: string;
+  key: string;
+  projectId: string;
+  type: IssueType;
+  summary: string;
+  description: string;
+  status: Status;
+  resolution: Resolution | null;
+  priority: Priority;
+  assigneeId: string | null;
+  reporterId: string | null;
+  teamId: string | null;
+  labels: string[];
+  components: string[];
+  storyPoints: number | null;
+  sprintId: string | null;
+  /** Earlier sprints the issue was carried over from (Jira keeps these too). */
+  pastSprintIds: string[];
+  fixVersionId: string | null;
+  parentId: string | null;
+  dueDate: string | null;
+  startDate: string | null;
+  originalEstimateHours: number | null;
+  environment: string;
+  flagged: boolean;
+  /** Manual ordering in backlog / board columns (lower first). */
+  rank: number;
+  createdAt: string;
+  updatedAt: string;
+  statusChangedAt: string;
+  inProgressAt: string | null;
+  resolvedAt: string | null;
+}
+
+export interface Comment {
+  id: string;
+  issueId: string;
+  authorId: string | null;
+  body: string;
+  createdAt: string;
+}
+
+export interface HistoryEntry {
+  id: string;
+  issueId: string;
+  actorId: string | null;
+  field: string;
+  fromValue: string | null;
+  toValue: string | null;
+  createdAt: string;
+}
+
+export interface Workspace {
   teams: Team[];
+  members: Member[];
   projects: Project[];
   sprints: Sprint[];
-  issues: Issue[];
   releases: Release[];
+  issues: Issue[];
+  comments: Comment[];
+  history: HistoryEntry[];
 }
 
-export type DataSourceMode = 'snapshot' | 'mock' | 'live';
+/** Fields a user can set on create / edit. */
+export type IssueInput = Pick<
+  Issue,
+  | 'projectId'
+  | 'type'
+  | 'summary'
+  | 'description'
+  | 'status'
+  | 'priority'
+  | 'assigneeId'
+  | 'reporterId'
+  | 'teamId'
+  | 'labels'
+  | 'components'
+  | 'storyPoints'
+  | 'sprintId'
+  | 'fixVersionId'
+  | 'parentId'
+  | 'dueDate'
+  | 'startDate'
+  | 'originalEstimateHours'
+  | 'environment'
+  | 'flagged'
+>;
 
+export type IssuePatch = Partial<IssueInput & Pick<Issue, 'resolution' | 'rank' | 'pastSprintIds'>>;
+
+// ---- dashboard filters ----
 export type DatePreset = '14d' | '30d' | '90d' | 'all' | 'custom';
 
 export interface Filters {
-  teamId: string; // 'all' or team id
-  projectKey: string; // 'all' or project key
-  sprintId: string; // 'all' | 'active' | sprint id
+  teamId: string;
+  projectId: string;
+  sprintId: string; // 'all' | 'active' | id
   datePreset: DatePreset;
-  from: string; // yyyy-mm-dd (custom)
-  to: string; // yyyy-mm-dd (custom)
+  from: string;
+  to: string;
 }

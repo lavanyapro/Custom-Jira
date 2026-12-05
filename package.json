@@ -1,21 +1,20 @@
 {
-  "name": "custom-jira-dashboard",
+  "name": "custom-jira",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Multi-project Jira executive & team dashboard, hosted on GitHub Pages and fed by a scheduled GitHub Actions sync.",
+  "description": "Jira-style issue tracker (board, backlog, sprints, releases, dashboard) on GitHub Pages + Supabase.",
   "engines": {
     "node": ">=20.19"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b --noEmit",
-    "preview": "vite preview",
-    "sync": "node scripts/fetch-jira.mjs",
-    "test:transform": "node scripts/test-transform.mjs"
+    "typecheck": "tsc -b",
+    "preview": "vite preview"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.49.4",
     "lucide-react": "^0.540.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

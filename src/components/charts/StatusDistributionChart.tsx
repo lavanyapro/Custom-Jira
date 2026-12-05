@@ -1,7 +1,8 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ListChecks } from 'lucide-react';
-import type { StatusCategory } from '../../types.ts';
-import { STATUS_LABEL, STATUS_ORDER, type StatusRow } from '../../lib/metrics.ts';
+import type { Status } from '../../types.ts';
+import { STATUS_ORDER, type StatusRow } from '../../lib/metrics.ts';
+import { STATUS_LABEL } from '../../lib/issueLogic.ts';
 import { EmptyState, Panel } from '../Panel.tsx';
 import { CHART, STATUS_COLORS } from './chartTheme.ts';
 
@@ -34,7 +35,7 @@ function StatusTooltip({ active, payload }: TooltipProps) {
   );
 }
 
-export function StatusDistributionChart({ rows, totals }: { rows: StatusRow[]; totals: Record<StatusCategory, number> }) {
+export function StatusDistributionChart({ rows, totals }: { rows: StatusRow[]; totals: Record<Status, number> }) {
   const height = Math.max(180, rows.length * 44 + 40);
   const grand = STATUS_ORDER.reduce((s, k) => s + totals[k], 0);
   return (
