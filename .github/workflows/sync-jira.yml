@@ -1,0 +1,86 @@
+name: Sync Jira data
+
+# Pulls Jira Cloud data every 30 minutes, writes the sanitized snapshot to
+# public/data/jira-snapshot.json, commits it when the data changed, and then
+# triggers the Pages deploy. Credentials live only in GitHub Secrets.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *' # GitHub may start scheduled runs a few minutes late
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit the snapshot
+  actions: write # trigger deploy.yml (pushes made with GITHUB_TOKEN don't trigger workflows)
+
+concurrency:
+  group: sync-jira
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+      # Accept the keys as a secret or as a plain repository variable.
+      JIRA_PROJECT_KEYS: ${{ secrets.JIRA_PROJECT_KEYS || vars.JIRA_PROJECT_KEYS }}
+    steps:
+      - name: Check configuration
+        id: precheck
+        run: |
+          if [ -z "$JIRA_BASE_URL" ] || [ -z "$JIRA_EMAIL" ] || [ -z "$JIRA_API_TOKEN" ]; then
+            echo "::warning title=Jira sync skipped::Add the JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN repository secrets (see README). The dashboard shows demo data until then."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.precheck.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - uses: actions/setup-node@v4
+        if: steps.precheck.outputs.ready == 'true'
+        with:
+          node-version: 22
+
+      # The sync script uses only Node built-ins, so no npm install is needed.
+      - name: Fetch and transform Jira data
+        id: fetch
+        if: steps.precheck.outputs.ready == 'true'
+        run: node scripts/fetch-jira.mjs
+
+      - name: Commit snapshot
+        id: commit
+        if: steps.fetch.outputs.changed == 'true'
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/jira-snapshot.json
+          if git diff --cached --quiet; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore(data): sync Jira snapshot $(date -u +'%Y-%m-%d %H:%M UTC')"
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:$BRANCH"; then
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt); rebasing on latest $BRANCH…"
+            git pull --rebase origin "$BRANCH"
+          done
+          echo "::error::Could not push the snapshot after 3 attempts."
+          exit 1
+
+      - name: Trigger deploy
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref "${{ github.event.repository.default_branch }}"
